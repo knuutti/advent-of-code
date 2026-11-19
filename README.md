@@ -10,3 +10,17 @@ My personal stats for every year:
 See the link below to find task descriptions and other info about the event.
 
 https://adventofcode.com/
+
+## AI usage
+<table>
+  <tr>
+    <td align="center" width="64">
+      <a href="https://github.com/knuutti/knuutti#ai-usage-labels"><img src="https://raw.githubusercontent.com/knuutti/knuutti/main/assets/ai-free.png" alt="AI Free" width="48" height="48"/></a>
+    </td>
+    <td>
+      <b>AI Free</b>: No generative AI is used in this repository for coding, helping with solutions nor writing the documentation.
+    </td>
+  </tr>
+</table>
+
+See the [AI usage label definitions](https://github.com/knuutti/knuutti#ai-usage-labels) for details.
