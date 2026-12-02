@@ -25,26 +25,4 @@ print("Silver:", total_dist)
 max_distance = pattern_length + (pattern_length - 1) ** 2
 for i in range(0, -6, -1):
     max_distance += (counts[pattern[i]]-1) * pattern_length
-
 print("Gold:", max_distance)
-    
-
-# curr_idx = 0
-# curr_color = pattern[curr_idx]
-# max_dist = 0
-# temp = 0
-# colors_processed = []
-# while len(colors_processed) < pattern_length:
-#     if curr_color in colors_processed:
-#         print("moving, currently at", curr_color)
-#         temp = pattern_length
-#         while curr_color in colors_processed:
-#             curr_idx = (curr_idx - 1) % pattern_length
-#             curr_color = pattern[curr_idx]
-#             temp -= 1
-#         max_dist += temp
-#     max_dist += counts[curr_color] * pattern_length
-#     colors_processed.append(curr_color)
-
-# print(max_dist)
-
