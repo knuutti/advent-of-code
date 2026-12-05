@@ -1,5 +1,6 @@
 file = open("input.txt", "r")
 data = file.read().replace("#", "1").replace(".", "0").splitlines()
+file.close()
 R, C = len(data), len(data[0])
 
 # Build data matrix with 0s and 1s (1 = tree)

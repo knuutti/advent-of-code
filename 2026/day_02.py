@@ -1,5 +1,6 @@
 file = open("2026/input.txt", "r")
 program = file.readline()
+file.close()
 
 pattern = "roygbv"
 pattern_length = len(pattern)
