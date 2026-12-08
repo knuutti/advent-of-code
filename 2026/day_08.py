@@ -4,16 +4,16 @@ from math import sqrt, floor
 
 # Find the index from where the current index originates from
 def get_previous_index(index: int, seed_length: int) -> int:
-    # Index starts at 0, so need to +1
-    extra_body_len = index - seed_length
+    """
+    Aritmethic sum formula can be used for solving how many operations has been 
+    done before reaching current index
 
-    # Use aritmethic sum for solving how many times there has been appends to the seed body
-    # S_N = N * ( (1 + N) / 2 ) = (N^2 + N)/2 => 0.5*N^2 + 0.5*N - S_N = 0
-    # We can solve N using the quadratic equation solution formula
-    a, b, c = 0.5, 0.5, -1 * extra_body_len
-    solutions = [(-b + sqrt(b**2 -(4*a*c))/ (2*a)), (-b - sqrt(b**2 -(4*a*c))/ (2*a))]
-    N_true = sorted(solutions, reverse=True)[0]
-    N = floor(N_true) + 1
+    S_N = N * ( (1 + N) / 2 ) = (N^2 + N)/2 => 0.5*N^2 + 0.5*N - S_N = 0
+    -> We can solve N using the quadratic equation solution formula
+    """
+
+    extra_body_len = index - seed_length
+    N = floor(-0.5 + sqrt(0.25 + (2 * extra_body_len))) + 1
 
     # Next we need to find the relative location to the "section" start index
     section_start_index = round(N * ((1 + N) / 2)) + seed_length - (N - 1)
