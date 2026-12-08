@@ -26,9 +26,9 @@ def get_previous_index(index: int, seed_length: int) -> int:
     return index_previous
 
 
-def get_password(chars, start, length):
+def get_password(seed, start, length):
     password = ""
-    seed_length = len(chars)
+    seed_length = len(seed)
 
     for i in range(start, start + length):
         index = i
@@ -36,7 +36,7 @@ def get_password(chars, start, length):
             if index > seed_length - 1:
                 index = get_previous_index(index, seed_length)
             else:
-                password += chars[index]
+                password += seed[index]
                 break
 
     return password
@@ -51,13 +51,9 @@ if __name__ == "__main__":
     start = int(data[1].split()[2])-1
     length = int(data[2].split()[2])
 
-    chars = []
-    for c in seed:
-        chars.append(c)
-
-    silver = get_password(chars, start, length)
+    silver = get_password(seed, start, length)
     print("Silver:", silver)
 
     GOLD_OFFSET = 100000000000000
-    gold = get_password(chars, start + GOLD_OFFSET, length)
+    gold = get_password(seed, start + GOLD_OFFSET, length)
     print("Gold:", gold)
