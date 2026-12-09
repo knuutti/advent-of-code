@@ -27,6 +27,8 @@ class MAP:
         } # includes list of open DIRs
 
 
+
+
 def load_data(fname = "input.txt"):
     with open(fname, "r") as file:
         data = file.read().splitlines()
@@ -123,25 +125,66 @@ def get_object(neighbors, map):
                 return "-"
     return None
 
+def get_neighbourhood(coordinate):
+    return [
+        (coordinate[0], coordinate[1]-1),
+        (coordinate[0], coordinate[1]+1),
+        (coordinate[0]+1, coordinate[1]),
+        (coordinate[0]-1, coordinate[1])
+    ]
+
 # Modifies the passed map directly, no need to return
-def fill_certain_traces(map: MAP):
+def fill_certain_traces(map: MAP, store_diff = False, new_trace = None):
     # Silver level: only fill those unknown traces
     # where we know exactly what trace is missing
-    while True:
-        prev = len(map.traces)
-        for coordinate in list(map.unknown_traces):
-            neighbors = {
-                "left":  (coordinate[0], coordinate[1] - 1),
-                "right": (coordinate[0], coordinate[1] + 1),
-                "up":    (coordinate[0] - 1, coordinate[1]),
-                "down":  (coordinate[0] + 1, coordinate[1])
-            }
-            ret = get_object(neighbors, map)
-            if ret:
-                map.traces[coordinate] = ret
-                del map.unknown_traces[coordinate]
-        if len(map.traces) == prev:
-            break
+    diff = []
+
+    if new_trace:
+        diff.append(new_trace)
+        while True:
+            traces_to_check = {}
+            for filled_trace in diff:
+                neighbourhood = get_neighbourhood(filled_trace)
+                for nbr in neighbourhood:
+                    traces_to_check[nbr] = True
+            print(traces_to_check)
+            prev = len(map.traces)
+            for coordinate in traces_to_check:
+                if coordinate not in map.unknown_traces: continue
+                neighbor_coordinates = {
+                    "left":  (coordinate[0], coordinate[1] - 1),
+                    "right": (coordinate[0], coordinate[1] + 1),
+                    "up":    (coordinate[0] - 1, coordinate[1]),
+                    "down":  (coordinate[0] + 1, coordinate[1])
+                }
+                ret = get_object(neighbor_coordinates, map)
+                if ret:
+                    map.traces[coordinate] = ret
+                    diff.append(coordinate)
+                    del map.unknown_traces[coordinate]
+            if len(map.traces) == prev:
+                break
+
+    else:
+        while True:
+            prev = len(map.traces)
+            for coordinate in list(map.unknown_traces):
+                neighbors = {
+                    "left":  (coordinate[0], coordinate[1] - 1),
+                    "right": (coordinate[0], coordinate[1] + 1),
+                    "up":    (coordinate[0] - 1, coordinate[1]),
+                    "down":  (coordinate[0] + 1, coordinate[1])
+                }
+                ret = get_object(neighbors, map)
+                if ret:
+                    map.traces[coordinate] = ret
+                    diff.append(coordinate)
+                    del map.unknown_traces[coordinate]
+            if len(map.traces) == prev:
+                break
+
+    if store_diff: return diff
+
     return
     
 
@@ -305,6 +348,26 @@ def test_path(map, curr, curr_from_direction):
 
     for trace in possible_traces:
         map.traces[curr] = trace
+        del map.unknown_traces[curr]
+
+        # Check if new trace can fill new certain ones
+        diff = fill_certain_traces(map, store_diff = True, new_trace = curr)
+
+        bad_flag = False
+        for new_trace in diff:
+            loop_info = travel_loop(map, new_trace)
+            if loop_info["length"] == map.trace_count:
+                return True
+            if not loop_info["unknown_coordinate"]:
+                bad_flag = True
+                break
+
+        if bad_flag:
+            for filled_trace in diff:
+                del map.traces[filled_trace] 
+                map.unknown_traces[filled_trace] = True
+            continue
+
         loop_info = travel_loop(map, curr, curr_from_direction)
         if loop_info["length"] == map.trace_count:
             return True
@@ -312,9 +375,11 @@ def test_path(map, curr, curr_from_direction):
             if test_path(map, loop_info["unknown_coordinate"], loop_info["unknown_from_direction"]):
                 return True
             del map.traces[curr]
+            map.unknown_traces[curr] = True
             continue
         else:
             del map.traces[curr]
+            map.unknown_traces[curr] = True
             return False
     return False
 
@@ -330,12 +395,5 @@ if __name__ == "__main__":
     start_from_direction = loop_info["unknown_from_direction"]
 
     print(test_path(map, start, start_from_direction))
+    print(travel_loop(map))
     print("Gold:", calculate_time(map))
-
-
-
-
-
-
-
-
