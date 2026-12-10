@@ -1,4 +1,6 @@
 from enum import Enum
+from math import sqrt
+from collections import defaultdict
 
 class DIR(Enum):
     LEFT = 1
@@ -21,7 +23,7 @@ class REGION:
         self.best_solution = None
 
         self.robot_path_lengths_to_shelter = []
-        self.robot_simultaneous_path_lenght_to_shelters = None
+        self.shortest_simultaneous_paths = None
 
         self.instruction_to_dir = {
             "R": DIR.RIGHT,
@@ -48,8 +50,18 @@ class REGION:
 
         self.get_dimensions()
         self.analyse_data()
-        self.find_paths_to_shelter(robots_only=True)
+        self.find_paths_to_shelter()
         self.find_robot_paths_to_shelter()
+        self.shortest_simultaneous_paths = self.find_shortest_simultaneous_paths()
+
+    def get_heuristic(self, locations):
+        dist = 0
+        for i in range(len(locations)):
+            dist += sqrt((locations[i][0]-self.shelters[i][0])**2 + (locations[i][1]-self.shelters[i][1])**2)
+        return dist
+
+    def get_path_cost(self, instructions):
+        return len(instructions)
 
     def get_dimensions(self):
         self.cols = len(self.data[0])
@@ -63,7 +75,7 @@ class REGION:
         self.robots = list(filter(lambda x: self.valid_paths[x] == "@", self.valid_paths))
         self.shelters = list(filter(lambda x: self.valid_paths[x] == "S", self.valid_paths))
 
-    def get_neighbours(self, loc):
+    def get_neighbors(self, loc):
         return [
             (loc[0]-1, loc[1]),
             (loc[0]+1, loc[1]),
@@ -76,6 +88,7 @@ class REGION:
             self.robot_path_lengths_to_shelter.append(self.valid_path_distances_to_shelter[robot])
 
     def find_paths_to_shelter(self, robots_only = False):
+        shelter_order = []
         if robots_only:
             locations = self.robots
         else:
@@ -92,10 +105,12 @@ class REGION:
                 curr = queue[0][0]
                 visited[curr] = True
                 curr_path_length = queue[0][1] 
-                neigbours = self.get_neighbours(curr)
+                neigbours = self.get_neighbors(curr)
                 for n in neigbours:
                     if n in self.shelters:
                         # Shelter found, we can stop
+                        if location in self.robots:
+                            shelter_order.append(self.shelters.index(n))
                         self.valid_path_distances_to_shelter[location] = curr_path_length + 1
                         stop_flag = True
                         break
@@ -105,6 +120,12 @@ class REGION:
                             queue.append((n, curr_path_length + 1))
                 queue.pop(0)
                 if stop_flag: break
+        
+        # Make sure shelter order matches robots
+        new_shelters = []
+        for index in shelter_order:
+            new_shelters.append(self.shelters[index])
+        self.shelters = new_shelters
 
     def move_robots(self, locations, direction):
         new_locations = []
@@ -125,6 +146,62 @@ class REGION:
             new_locations.append(robot)
         return tuple(new_locations)
 
+    def get_cost(self, instructions, locations):
+        return self.get_path_cost(instructions) + self.get_heuristic(locations)
+
+    def check_solution(self, locations):
+        for loc in locations:
+            if loc not in self.shelters:
+                return False
+        return True
+
+    def reconstruct_path(self, came_from, current):
+        total_path = [current]
+        while current in came_from:
+            current = came_from[current]
+            total_path.insert(0, current)
+        return total_path
+
+    def find_shortest_simultaneous_paths(self):
+        open_set = [self.robots]
+
+        came_from = {}
+        
+        g_score = defaultdict(lambda: 100000000)
+        g_score[tuple(self.robots)] = 0
+
+        f_score = defaultdict(lambda: 100000000)
+        f_score[tuple(self.robots)] = self.get_heuristic(self.robots)
+
+        while len(open_set) > 0:
+
+            min_cost, min_index = None, None
+            for i in range(len(open_set)):
+                val = f_score[tuple(open_set[i])]
+                if not min_cost:
+                    min_cost = val
+                    min_index = i
+                else: 
+                    if val < min_cost:
+                        min_cost = val
+                        min_index = i
+            current = open_set.pop(min_index)
+
+            if self.check_solution(current):
+                return self.reconstruct_path(came_from, tuple(current))
+
+            for dir in self.directions:
+                neighbor = self.move_robots(current, dir)
+                tentative_g_score = g_score[tuple(current)] + 1
+                if tentative_g_score < g_score[neighbor]:
+                    came_from[tuple(neighbor)] = tuple(current)
+                    g_score[tuple(neighbor)] = tentative_g_score
+                    f_score[tuple(neighbor)] = tentative_g_score + self.get_heuristic(neighbor)
+                    if neighbor not in open_set:
+                        open_set.append(neighbor)
+
+        return False
+
 def get_regions(data):
     curr_region_start_index = 0
     regions = []
@@ -143,8 +220,7 @@ regions = get_regions(data)
 result = 1
 for r in regions:
     result *= sum(r.robot_path_lengths_to_shelter)
-    if r.robot_simultaneous_path_lenght_to_shelters:
-        print(len(r.best_solution))
+    print(len(r.shortest_simultaneous_paths))
 
 
 print("Silver:", result)
