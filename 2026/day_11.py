@@ -37,13 +37,52 @@ class INSTRUCTION:
             self.equation_type = EQUATION_TYPE.SUB
             self.equation_value = int(equation_temp[0])
 
+    # Returns list of possible values that return the given result
+    # by using this instruction
+    def get_origin_values(self, result):
+        origin_values = []
+        if self.equation_type == EQUATION_TYPE.ADD:
+            origin_value = result - self.equation_value
+        else:
+            origin_value = self.equation_value - result
+
+        result_valid_origin, origin_valid_origin = False, False
+        if self.has_condition:
+            if self.condition_type == CONDITION_TYPE.GREATER:
+                if result <= self.condition_value:
+                    result_valid_origin = True
+                if origin_value > self.condition_value:
+                    origin_valid_origin = True
+            else:
+                if result >= self.condition_value:
+                    result_valid_origin = True
+                if origin_value < self.condition_value:
+                    origin_valid_origin = True
+        else:
+            origin_valid_origin = True
+
+        if not origin_valid_origin: origin_value = None
+        return origin_value, result_valid_origin
+
+    # Return value of accumulator after the instruction
+    def get_result(self, value):
+        if self.has_condition:
+            if self.condition_type == CONDITION_TYPE.GREATER:
+                if value <= self.condition_value: return value
+            else: 
+                if value >= self.condition_value: return value
+
+        if self.equation_type == EQUATION_TYPE.ADD:
+            return self.equation_value + value
+        else:
+            return self.equation_value - value
+
 
 class SOFTWARE:
     def __init__(self, data):
         self.size = len(data)
         self.instructions = None
-        self.history = {}
-
+        self.origins = {}
         self.get_parsed_lines(data)
 
     def get_parsed_lines(self, data):
@@ -52,19 +91,10 @@ class SOFTWARE:
             parsed_lines.append(INSTRUCTION(line))
         self.instructions = parsed_lines
 
-    def parse_instruction(self, index, origin_value):
+    def parse_instruction(self, index, value):
         instruction = self.instructions[index]
-
-        if instruction.has_condition:
-            if instruction.condition_type == CONDITION_TYPE.GREATER:
-                if origin_value <= instruction.condition_value: return origin_value
-            else: 
-                if origin_value >= instruction.condition_value: return origin_value
-
-        if instruction.equation_type == EQUATION_TYPE.ADD:
-            return instruction.equation_value + origin_value
-        else:
-            return instruction.equation_value - origin_value
+        return instruction.get_result(value)
+        
 
     def find_result(self, start_value):
         current = start_value
@@ -73,55 +103,33 @@ class SOFTWARE:
         return current
 
     def get_origin_values(self, depth, result) -> list[int]:
-        possible_origin_values = []
         instruction = self.instructions[-depth]
-        origin_value = 0
-
-        if instruction.equation_type == EQUATION_TYPE.ADD:
-            origin_value = result - instruction.equation_value
-        else:
-            origin_value = instruction.equation_value - result
-
-        result_valid_origin, origin_valid_origin = False, False
-        if instruction.has_condition:
-            if instruction.condition_type == CONDITION_TYPE.GREATER:
-                if result <= instruction.condition_value:
-                    result_valid_origin = True
-                if origin_value > instruction.condition_value:
-                    origin_valid_origin = True
-            else:
-                if result >= instruction.condition_value:
-                    result_valid_origin = True
-                if origin_value < instruction.condition_value:
-                    origin_valid_origin = True
-        else:
-            origin_valid_origin = True
-
-        if result_valid_origin: possible_origin_values.append(result)
-        if origin_valid_origin: possible_origin_values.append(origin_value)
-        return possible_origin_values
+        return instruction.get_origin_values(result)
 
     def find_origins_helper(self, depth, result):
         if depth > self.size:
-            return [result]
+            if result not in self.origins:
+                self.origins[result] = True
+            return []
         
-        final_origins = []
-        for origin in self.get_origin_values(depth, result):
+        final_origins = {}
+        origin, result_is_valid_origin = self.get_origin_values(depth, result)
+        if origin:
             for final_origin in self.find_origins_helper(depth + 1, origin):
-                final_origins.append(final_origin)
-        self.history[(depth, result)] = final_origins
+                final_origins[final_origin] = True
+        if result_is_valid_origin:
+            for final_origin in self.find_origins_helper(depth + 1, result):
+                final_origins[final_origin] = True
         return final_origins
 
     def find_origins(self, final_result):
-        return self.find_origins_helper(1, final_result)
+        self.find_origins_helper(1, final_result)
+        return len(self.origins)
 
 if __name__ == "__main__":
     with open("input.txt", "r") as file:
         data = file.read().splitlines()
 
     sw = SOFTWARE(data)
-    silver = sw.find_result(2026)
-    print("Silver:", silver)
-
-    gold = sw.find_origins(2026)
-    print("Gold:", len(gold))
+    print("Silver:", sw.find_result(2026))
+    print("Gold:", sw.find_origins(2026))
