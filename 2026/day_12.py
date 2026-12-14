@@ -1,36 +1,39 @@
 import numpy as np
 
 class ROOM:
-    def __init__(self, data):
+    def __init__(self, data, room_indices, size):
         self.name = None
-        self.map_recursive = []
-        self.map_mundane = []
-        self.simple_graph = []
+        self.map_recursive = np.zeros((size,size), dtype=np.int64)
+        self.map_mundane = np.zeros((size,size), dtype=np.int64)
+        self.edges = np.zeros((4,4), dtype=np.int64)
+        self.size = size
 
-        self.dimensions = None
+        self.parse_data(data, room_indices)
+        self.get_edges()
 
-        self.parse_data(data)
-        self.build_graph()
-
-    def parse_data(self, data):
+    def parse_data(self, data, room_indices):
         curr_section = 0
+        row_index = 0
         for line in data:
             if len(line) == 0:
                 curr_section += 1
+                row_index = 0
             elif curr_section == 0:
-                self.name = line[6]
+                self.index = room_indices[line[6]]
             elif curr_section == 1:
-                self.map_recursive.append(line)
+                for j, c in enumerate(line):
+                    self.map_recursive[row_index,j] = room_indices[c]
+                row_index += 1
             elif curr_section == 2:
-                self.map_mundane.append(line)
-
-        self.dimensions = (len(self.map_mundane), len(self.map_mundane[0]))
+                for j, c in enumerate(line):
+                    self.map_mundane[row_index,j] = 1 if c == "." else 0
+                row_index += 1
 
     def is_valid_node(self, node):
         for i in [0, 1]:
-            if node[i] < 0 or node[i] >= self.dimensions[i]:
+            if node[i] < 0 or node[i] >= self.size:
                 return False
-        if self.map_mundane[node[0]][node[1]] == "#":
+        if self.map_mundane[node[0], node[1]] == 0:
             return False
         return True
 
@@ -67,114 +70,223 @@ class ROOM:
         return 0
 
 
-    def build_graph(self):
+    def get_edges(self):
         # Directions: up, down, left, right
-        row_mid_ind, col_mid_ind = self.dimensions[0] // 2, self.dimensions[1] // 2
+        row_mid_ind, col_mid_ind = self.size // 2, self.size // 2
         doors = [
             (0, col_mid_ind),
-            (self.dimensions[0] - 1, col_mid_ind),
+            (self.size - 1, col_mid_ind),
             (row_mid_ind, 0),
-            (row_mid_ind, self.dimensions[1] - 1)
+            (row_mid_ind, self.size - 1)
         ]
-        graph = []
         for i, origin_door in enumerate(doors):
-            graph.append([])
-            for target_door in doors:
-                graph[i].append(self.get_distance(origin_door, target_door))
+            for j, target_door in enumerate(doors):
+                self.edges[i,j] = self.get_distance(origin_door, target_door)
 
-        self.graph = graph
-            
-
-def get_rooms(data) -> list[ROOM]:
+def get_rooms(data, room_indices, size) -> list[ROOM]:
     prev = ""
     room_start_index = 0
     rooms = {}
     for i in range(len(data)):
         curr = data[i]
         if curr == "" and prev == "":
-            new_room = ROOM(data[room_start_index:i-1])
-            rooms[new_room.name] = new_room
+            new_room = ROOM(data[room_start_index:i-1], room_indices, size)
+            rooms[new_room.index] = new_room
             room_start_index = i + 1
         prev = curr
-    new_room = ROOM(data[room_start_index:])
-    rooms[new_room.name] = new_room
+    new_room = ROOM(data[room_start_index:], room_indices, size)
+    rooms[new_room.index] = new_room
     return rooms
 
-if __name__ == "__main__":
+def is_valid_index(i, j, size):
+    if i >= size or j >= size:
+        return False
+    if i < 0 or j < 0:
+        return False
+    return True
 
-    test = True
-    
-    fname = "input.txt" if test else "input_real.txt"
+def dijktra(start, i, j, rooms, curr_room, doors, door_links):
+    # start: door index to start with
+    # i,j: map node to go through first
+
+    visited = {}
+    size = rooms[0].size
+    queue = [{"index":(start, i, j), "cost": 0}]
+    while len(queue) > 0:
+        curr = queue.pop(0)
+        index, cost = curr["index"], curr["cost"]
+
+        if not is_valid_index(index[1], index[2], size):
+            continue
+
+        # What room we need to go through and what options there are
+        room = rooms[curr_room].map_recursive[index[1],index[2]]
+
+        valid_edges = np.where(rooms[room].edges[index[0]] != 0)[0]
+        
+        for edge in valid_edges:
+            new_i, new_j = index[1], index[2]
+            if edge in doors[0]: new_i -= 1
+            elif edge in doors[1]: new_i += 1
+            elif edge in doors[2]: new_j -= 1
+            elif edge in doors[3]: new_j += 1
+            new_index = (door_links[edge], new_i, new_j)
+            new_cost = cost + rooms[room].edges[index[0],edge]
+            if new_index in visited:
+                if visited[new_index] <= new_cost: continue
+            visited[new_index] = new_cost
+            queue.append({"index": new_index, "cost": new_cost})
+
+    return visited
+
+            
+
+
+
+
+
+
+def exit_check(v, size):
+    if v[1] == -1 and v[0] == 1: # top edge
+        return True
+    elif v[1] == size and v[0] == 0:
+        return True
+    elif v[2] == -1 and v[0] == 3:
+        return True
+    elif v[2] == size and v[0] == 2:
+        return True
+    return False
+
+if __name__ == "__main__":
+    fname = "input_real.txt"
     with open(fname, "r") as file:
         data = file.read().splitlines()
 
-    rooms = get_rooms(data)
-    R,C = rooms["T"].dimensions
+    size = 19
 
-    # Edges
-    R_e = 2 * R + 1
-    C_e = C + 1
+    room_names = []
+    for line in data:
+        if "Room " in line:
+            room_names.append(line[6])
 
-    matrix = [[0 for _ in range(R_e*C_e)] for _ in range(R_e*C_e)]
-    map = rooms["T"].map_recursive
+    room_indices = {}
+    for i in range(len(room_names)):
+        room_indices[room_names[i]] = i
 
-    matrix = np.zeros((R_e*C_e,R_e*C_e))
-    
-    graph = []
-    edge_costs = {}
-    for i in range(R):
-        for j in range(C):
-            top = (C_e * i * 2) + j + 1
-            bottom = C_e * (i * 2 + 2)  + j + 1
-            left = C_e * (i * 2 + 1) + j
-            right = C_e * (i * 2 + 1) + j + 1
+    rooms = get_rooms(data, room_indices, size)
 
-            costs = rooms[map[i][j]].graph
+    doors = [[x] for x in range(4)]
 
-            matrix[top,bottom] = costs[0][1]
-            matrix[top,left] = costs[0][2]
-            matrix[top,right] = costs[0][3]
-            matrix[bottom,left] = costs[1][2]
-            matrix[bottom,right] = costs[1][3]
-            matrix[left,right] = costs[2][3]
-    
-    matrix = matrix + matrix.T
-
-    # from seaborn import heatmap
-    # import matplotlib.pyplot as plt
-    # plt.figure()
-    # heatmap(matrix)
-    # plt.show()
-
-    left_doors = np.array(range(C_e, R_e*C_e,  2*C_e))
-    right_doors = np.array(range(2*C_e-1, R_e*C_e, 2*C_e))
-    for door in left_doors:
-        visited = {door: -1}
-        queue = [{"index": door, "cost": -1}]
-        while len(queue) > 0:
-            curr = queue.pop(0)
-            index, cost = curr["index"], curr["cost"]
-
-            edges = np.where(matrix[index,:] != 0)
-            if len(edges[0]) == 0:
-                continue
-
-            edge_indeces = edges[0]
-            for edge_index in edge_indeces:
-                new_cost = cost + matrix[index,edge_index]
-                if edge_index in visited:
-                    if visited[edge_index] <= new_cost:
-                        continue
-                visited[edge_index] = new_cost
-                queue.append({"index": edge_index, "cost": new_cost})
+    recursions = 8
+    for recursion_round in range(recursions+1):
+        door_links = {}
+        for i in range(4):
+            alt = i+1 if i%2 == 0 else i-1
+            for j in range(len(doors[i])):
+                door_links[doors[i][j]] = doors[alt][j]
         
+        new_edges_per_room = {}
+        for r in rooms:
+            new_edges = {}
+            # Left entries
+            j = 0
+            for door in doors[2]:
+                for i in range(size):
+                    visited = dijktra(door, i, j, rooms, r, doors, door_links)
+                    for v in visited:
+                        if exit_check(v, size):
+                            new_edges[(door,i,j, v[0], v[1], v[2])] = visited[v]
 
-        for d in right_doors:
-            if d in visited:
-                print(f"Solution {door}->{d} with cost {visited[d]}")
+            # Right entries            
+            j = size - 1
+            for door in doors[3]:
+                for i in range(size):
+                    visited = dijktra(door, i, j, rooms, r, doors, door_links)
+                    for v in visited:
+                        if exit_check(v, size):
+                            new_edges[(door,i,j, v[0], v[1], v[2])] = visited[v]
 
-    
+            # Up entries
+            i = 0
+            for door in doors[0]:
+                for j in range(size):
+                    visited = dijktra(door, i, j, rooms, r, doors, door_links)
+                    for v in visited:
+                        if exit_check(v, size):
+                            new_edges[(door,i,j, v[0], v[1], v[2])] = visited[v]
 
+            # Bottom entries
+            i = size - 1
+            for door in doors[1]:
+                for j in range(size):
+                    visited = dijktra(door, i, j, rooms, r, doors, door_links)
+                    for v in visited:
+                        if exit_check(v, size):
+                            new_edges[(door,i,j, v[0], v[1], v[2])] = visited[v]
 
+            new_edges_per_room[r] = new_edges
 
-            
+        new_doors = [[] for _ in range(4)]
+        fixed_edges = {}
+        for r in rooms:
+            for edge in new_edges_per_room[r]:
+                new_entry_edge, new_target_edge = 0, 0
+                if edge[0] in doors[0]:
+                    new_entry_edge = len(doors[0]) * edge[2]
+                    if new_entry_edge not in new_doors[0]:
+                        new_doors[0].append(new_entry_edge)
+                elif edge[0] in doors[1]:
+                    new_entry_edge = len(doors[1]) * edge[2] + len(doors[0]) * size
+                    if new_entry_edge not in new_doors[1]:
+                        new_doors[1].append(new_entry_edge)
+                elif edge[0] in doors[2]:
+                    new_entry_edge = len(doors[2]) * edge[1] + len(doors[0]) * size + len(doors[1]) * size
+                    if new_entry_edge not in new_doors[2]:
+                        new_doors[2].append(new_entry_edge)
+                elif edge[0] in doors[3]:
+                    new_entry_edge = len(doors[3]) * edge[1] + len(doors[0]) * size + len(doors[1]) * size + len(doors[2]) * size
+                    if new_entry_edge not in new_doors[3]:
+                        new_doors[3].append(new_entry_edge)
+
+                target_edge = (edge[3], edge[4], edge[5])
+                cost = new_edges_per_room[r][edge]
+                if door_links[target_edge[0]] in doors[0]:
+                    new_target_edge = len(doors[0]) * target_edge[2]
+                elif door_links[target_edge[0]] in doors[1]:
+                    new_target_edge = len(doors[1]) * target_edge[2] + len(doors[0]) * size
+                elif door_links[target_edge[0]] in doors[2]:
+                    new_target_edge = len(doors[2]) * target_edge[1] + len(doors[0]) * size + len(doors[1]) * size
+                elif door_links[target_edge[0]] in doors[3]:
+                    new_target_edge = len(doors[3]) * target_edge[1] + len(doors[0]) * size + len(doors[1]) * size + len(doors[2]) * size
+
+                fixed_edges[(r, new_entry_edge, new_target_edge)] = cost
+            if r == 35:
+                pass
+        
+        door_names = []
+        doors = [[] for _ in range(4)]
+        ctr = 0
+        for i, dg in enumerate(new_doors):
+            for door in dg:
+                door_names.append(door)
+                doors[i].append(ctr)
+                ctr += 1
+        new_door_size = ctr
+
+        simplified_edges = {}
+        for e in fixed_edges:
+            simplified_edges[(e[0], door_names.index(e[1]), door_names.index(e[2]))] = fixed_edges[e]
+
+        # Reset room edges for next recursion
+        for r in rooms:
+            rooms[r].edges = np.zeros((new_door_size, new_door_size), dtype=np.int64)
+
+        for e in simplified_edges:
+            e_room = e[0]
+            e_from = e[1]
+            e_to = e[2]
+            e_cost = simplified_edges[e]
+            rooms[e_room].edges[e_from, e_to] = e_cost
+        
+    print(rooms[room_indices["T"]].edges)
+
