@@ -69,7 +69,6 @@ class ROOM:
             if len(queue) == 0: break
         return 0
 
-
     def get_edges(self):
         # Directions: up, down, left, right
         row_mid_ind, col_mid_ind = self.size // 2, self.size // 2
@@ -83,20 +82,23 @@ class ROOM:
             for j, target_door in enumerate(doors):
                 self.edges[i,j] = self.get_distance(origin_door, target_door)
 
-def get_rooms(data, room_indices, size) -> list[ROOM]:
+def get_rooms(data, room_indices) -> tuple[list[ROOM], int]:
     prev = ""
+    size = None
     room_start_index = 0
     rooms = {}
     for i in range(len(data)):
         curr = data[i]
         if curr == "" and prev == "":
+            if not size:
+                size = (i - room_start_index - 4) // 2
             new_room = ROOM(data[room_start_index:i-1], room_indices, size)
             rooms[new_room.index] = new_room
             room_start_index = i + 1
         prev = curr
     new_room = ROOM(data[room_start_index:], room_indices, size)
     rooms[new_room.index] = new_room
-    return rooms
+    return rooms, size
 
 def is_valid_index(i, j, size):
     if i >= size or j >= size:
@@ -139,13 +141,6 @@ def dijktra(start, i, j, rooms, curr_room, doors, door_links):
 
     return visited
 
-            
-
-
-
-
-
-
 def exit_check(v, size):
     if v[1] == -1 and v[0] == 1: # top edge
         return True
@@ -157,12 +152,12 @@ def exit_check(v, size):
         return True
     return False
 
+
+
 if __name__ == "__main__":
     fname = "input_real.txt"
     with open(fname, "r") as file:
         data = file.read().splitlines()
-
-    size = 19
 
     room_names = []
     for line in data:
@@ -173,7 +168,7 @@ if __name__ == "__main__":
     for i in range(len(room_names)):
         room_indices[room_names[i]] = i
 
-    rooms = get_rooms(data, room_indices, size)
+    rooms, size = get_rooms(data, room_indices)
 
     doors = [[x] for x in range(4)]
 
@@ -287,6 +282,12 @@ if __name__ == "__main__":
             e_to = e[2]
             e_cost = simplified_edges[e]
             rooms[e_room].edges[e_from, e_to] = e_cost
-        
-    print(rooms[room_indices["T"]].edges)
+
+    path_costs = []
+    for start_door in doors[2]:
+        for end_door in doors[3]:
+            path_costs.append(rooms[room_indices["T"]].edges[start_door, end_door])
+
+    START_OFFSET = 1 # we start on the first block of the first maze
+    print("Silver:", min(path_costs) - START_OFFSET)
 
