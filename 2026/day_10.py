@@ -57,7 +57,9 @@ class REGION:
     def get_heuristic(self, locations):
         dist = 0
         for i in range(len(locations)):
-            dist += sqrt((locations[i][0]-self.shelters[i][0])**2 + (locations[i][1]-self.shelters[i][1])**2)
+            valid_dis = self.valid_path_distances_to_shelter[locations[i]]
+            if valid_dis > dist:
+                dist = valid_dis
         return dist
 
     def get_path_cost(self, instructions):
@@ -218,9 +220,11 @@ with open("input.txt", "r") as file:
 regions = get_regions(data)
 
 result = 1
+gold = 1
 for r in regions:
     result *= sum(r.robot_path_lengths_to_shelter)
-    print(len(r.shortest_simultaneous_paths))
+    gold *= (len(r.shortest_simultaneous_paths)-1)
 
 
 print("Silver:", result)
+print("Gold:", gold)
