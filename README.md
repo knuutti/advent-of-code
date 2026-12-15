@@ -5,8 +5,8 @@ My personal stats for every year:
 - 2022: 32/50 stars (64%)
 - 2023: 31/50 stars (62%)
 - 2024: 27/50 stars (54%)
-- 2025: 18/25 stars (72%)
-- 2026: 18/25 stars (72%) WIP
+- 2025: 18/24 stars (75%)
+- 2026: 20/24 stars (83%)
 
 See the link below to find task descriptions and other info about the event.
 
